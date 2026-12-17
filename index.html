@@ -2,13 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <title>BEasyMix Studio — Live</title>
+<meta name="description" content="Studio de mixage et de mastering vocal dans le navigateur : voix, instru, adlibs, autotune, effets, master et export.">
 <style>
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   :root{
@@ -64,7 +65,7 @@
   .dropzone{border:2px dashed var(--border);border-radius:10px;padding:16px 12px;text-align:center;cursor:pointer;transition:all .2s;background:#0e0e15;position:relative;min-height:92px;display:flex;flex-direction:column;justify-content:center;align-items:center;touch-action:manipulation;user-select:none;-webkit-user-select:none}
   .dropzone:hover,.dropzone.dragover{border-color:var(--acc);background:#17172a}
   .dropzone.filled{border-color:var(--ok);background:#0f1a15;border-style:solid}
-  .dropzone input{display:none}
+  .dropzone input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
   .dz-label{font-size:12px;color:var(--dim);font-weight:600}
   .dz-name{font-size:11px;color:var(--ok);margin-top:6px;font-weight:500;word-break:break-all;line-height:1.3}
   .slider{margin-bottom:12px;min-width:0}
@@ -145,15 +146,57 @@
     #waveform{height:60px}
     #spectrum{height:50px}
   }
+  .title-row{display:flex;align-items:center;gap:8px;min-width:0}
+  .title-row h1{min-width:0}
+  .live{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:.8px;padding:2px 8px;border-radius:99px;color:var(--acc2);border:1px solid currentColor}
+  input[type=range]{--p:0%}
+  input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc) var(--p),var(--border) var(--p))}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--acc)}
+  :where(button,.chip,.tab,.select,input[type=range]):focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+  .dropzone:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,92,255,.25)}
+  .switch input:focus-visible + .slider-sw{outline:2px solid var(--acc2);outline-offset:2px}
+  .tab.active{background:linear-gradient(180deg,transparent,rgba(124,92,255,.12))}
+  .meter-row{font-size:11px}.meter-val{font-size:11px}
+  @media (max-width:519px){.title-row{justify-content:center}}
   :root{color-scheme:dark}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  /* ===== Mobile ===== */
+  canvas{touch-action:pan-y}
+  .minibar{display:none}
+  @media (pointer:coarse){
+    input[type=range]{height:40px}
+    input[type=range]::-webkit-slider-thumb{width:28px;height:28px;margin-top:-12px}
+    input[type=range]::-moz-range-thumb{width:28px;height:28px}
+    .chip,.chip[data-lufs]{min-height:40px}
+    .switch-row{min-height:44px}
+  }
+  @media (max-width:767px){
+    body{padding-bottom:calc(76px + var(--safe-b))}
+    body::before{content:"";position:fixed;inset:0 0 auto;height:var(--safe-t);background:var(--bg);z-index:30}
+    header{margin-bottom:8px}
+    .transport{display:grid;grid-template-columns:repeat(3,44px) 1fr;gap:6px;width:100%}
+    .transport .btn{min-width:0;padding:10px 6px}
+    .tabbar{position:sticky;top:var(--safe-t);z-index:20;background:var(--bg);margin-bottom:12px}
+    .tab{padding:12px 12px;font-size:11px}
+    .card h2{margin-bottom:8px}
+    .slider{margin-bottom:6px}
+    .slider label{align-items:baseline}
+    .row .btn{flex:1 1 calc(50% - 8px)}
+    .meter-row{grid-template-columns:62px 1fr 54px}
+    .minibar{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:25;padding:8px calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l));background:rgba(10,10,15,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--border)}
+    .minibar .btn{min-width:0;padding:10px 6px}
+  }
+  @media (max-width:359px){
+    .grid4{grid-template-columns:1fr}
+    .tab{padding:12px 9px}
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
     <div class="brand">
-      <h1>🎛️ BEasyMix Studio <span style="font-size:12px;color:var(--acc2)">LIVE</span></h1>
+      <div class="title-row"><span aria-hidden="true">🎛️</span><h1>BEasyMix Studio</h1><span class="live">Live</span></div>
       <div class="subtitle">
         <span>Prototype local · Web Audio API</span>
       </div>
@@ -166,7 +209,7 @@
     </div>
   </header>
 
-  <div class="tabbar" id="tabbar">
+  <div class="tabbar" id="tabbar" role="tablist" aria-label="Sections du studio">
     <button class="tab active" data-tab="sources">Sources</button>
     <button class="tab" data-tab="voice">Voix</button>
     <button class="tab" data-tab="autotune">Autotune</button>
@@ -594,6 +637,11 @@
   </div>
 </div>
 
+<nav class="minibar" aria-label="Lecture et export">
+  <button class="btn sec" data-proxy="btnPlay" disabled>▶ Play</button>
+  <button class="btn sec" data-proxy="btnStop" disabled>■ Stop</button>
+  <button class="btn" data-proxy="btnRender" disabled>⬇ Render</button>
+</nav>
 <script>
 /* ============================================================
    BEASYMIX STUDIO — Moteur temps réel corrigé
@@ -1633,33 +1681,69 @@ document.querySelectorAll('[data-lufs]').forEach(btn => {
   });
 });
 
+function loadPresets() {
+  try { const v = JSON.parse(localStorage.getItem('Beasymix-presets') || '{}'); return v && typeof v === 'object' ? v : {}; }
+  catch (_) { return {}; }
+}
+function storePresets(list) {
+  try { localStorage.setItem('Beasymix-presets', JSON.stringify(list)); return true; }
+  catch (_) { status('Stockage local indisponible : preset non sauvegardé.', 'err'); return false; }
+}
 function refreshMyPresets() {
-  const list = JSON.parse(localStorage.getItem('Beasymix-presets') || '{}'), el = $('myPresets'); el.innerHTML = '';
+  const list = loadPresets(), el = $('myPresets'); el.innerHTML = '';
+  if (!Object.keys(list).length) { el.innerHTML = '<div class="info">Aucun preset perso. Règle ton mix, donne-lui un nom, puis sauvegarde.</div>'; return; }
   Object.keys(list).forEach(name => {
     const chip = document.createElement('button'); chip.className = 'chip'; chip.textContent = name;
-    chip.addEventListener('click', () => { pushHistory(); applyParams(list[name]); status(`Preset "${name}" chargé.`, 'ok'); });
-    chip.addEventListener('contextmenu', e => {
-      e.preventDefault(); if (confirm(`Supprimer "${name}" ?`)) { delete list[name]; localStorage.setItem('Beasymix-presets', JSON.stringify(list)); refreshMyPresets(); }
-    });
+    chip.title = 'Clic : charger · clic droit ou appui long : supprimer';
+    let timer = null, long = false;
+    const del = () => { if (confirm(`Supprimer "${name}" ?`)) { const l = loadPresets(); delete l[name]; storePresets(l); refreshMyPresets(); } };
+    chip.addEventListener('click', () => { if (long) { long = false; return; } pushHistory(); applyParams(list[name]); status(`Preset "${name}" chargé.`, 'ok'); });
+    chip.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(timer); long = false; del(); });
+    chip.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; timer = setTimeout(() => { long = true; del(); }, 650); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => chip.addEventListener(t, () => clearTimeout(timer)));
     el.appendChild(chip);
   });
 }
-$('btnSavePreset').addEventListener('click', () => {
-  const name = $('presetName').value.trim(); if (!name) return;
-  const list = JSON.parse(localStorage.getItem('Beasymix-presets') || '{}');
-  list[name] = readAllParams(); localStorage.setItem('Beasymix-presets', JSON.stringify(list));
+function saveCurrentPreset() {
+  const name = $('presetName').value.trim(); if (!name) { status('Donne un nom à ton preset.', 'warn'); return; }
+  const list = loadPresets(); list[name] = readAllParams();
+  if (!storePresets(list)) return;
   $('presetName').value = ''; refreshMyPresets(); status(`Preset "${name}" sauvegardé.`, 'ok');
-});
+}
+$('btnSavePreset').addEventListener('click', saveCurrentPreset);
+$('presetName').addEventListener('keydown', e => { if (e.key === 'Enter') saveCurrentPreset(); });
 refreshMyPresets();
 
+const tabs = [...document.querySelectorAll('.tab')];
+tabs.forEach(t => { t.setAttribute('role', 'tab'); t.id = 'tab-' + t.dataset.tab; });
+document.querySelectorAll('.panel').forEach(p => { p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', 'tab-' + p.dataset.panel); });
+function selectTab(t, focus) {
+  tabs.forEach(x => { const on = x === t; x.classList.toggle('active', on); x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('.panel').forEach(x => x.classList.toggle('active', x.dataset.panel === t.dataset.tab));
+  t.scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
+  if (focus) t.focus();
+  try { sessionStorage.setItem('Beasymix-tab', t.dataset.tab); } catch (_) {}
+  setTimeout(() => { canvases.forEach(id => fitCanvas($(id))); drawWaveformAll(); }, 50);
+}
 $('tabbar').addEventListener('click', e => {
   const t = e.target.closest('.tab'); if (!t) return;
-  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
-  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
-  t.classList.add('active'); document.querySelector(`[data-panel="${t.dataset.tab}"]`).classList.add('active');
-  t.scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
-  if (t.dataset.tab === 'sources') setTimeout(() => { canvases.forEach(id => fitCanvas($(id))); drawWaveformAll(); }, 50);
+  selectTab(t);
+  const y = $('tabbar').offsetTop; if (window.scrollY > y) window.scrollTo({ top:y });
 });
+document.querySelectorAll('[data-proxy]').forEach(b => {
+  const src = $(b.dataset.proxy); if (!src) return;
+  const sync = () => { b.disabled = src.disabled; b.textContent = src.textContent; };
+  b.addEventListener('click', () => src.click());
+  new MutationObserver(sync).observe(src, { attributes:true, attributeFilter:['disabled'], childList:true, characterData:true, subtree:true });
+  sync();
+});
+$('tabbar').addEventListener('keydown', e => {
+  const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  const n = { ArrowRight:(i + 1) % tabs.length, ArrowLeft:(i - 1 + tabs.length) % tabs.length, Home:0, End:tabs.length - 1 }[e.key];
+  if (n !== undefined) { e.preventDefault(); selectTab(tabs[n], true); }
+});
+let savedTab = null; try { savedTab = sessionStorage.getItem('Beasymix-tab'); } catch (_) {}
+selectTab(tabs.find(t => t.dataset.tab === savedTab) || tabs[0]);
 
 function pushHistory() {
   const snap = readAllParams(); state.history = state.history.slice(0, state.historyIdx + 1); state.history.push(snap);
@@ -1684,14 +1768,26 @@ $('btnCopyAtoB').addEventListener('click', () => { state.slots.B = state.slots.A
 $('btnCopyBtoA').addEventListener('click', () => { state.slots.A = state.slots.B || readAllParams(); status('B → A copié.', 'ok'); });
 
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-  if (e.code === 'Space') { e.preventDefault(); state.playing ? stopMix() : playMix(0); }
-  if (e.key === 'r' || e.key === 'R') downloadRender('full');
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('btnUndo').click(); }
-  if (e.key === 'a' || e.key === 'A') { if (!e.ctrlKey && !e.metaKey) $('btnA').click(); }
-  if (e.key === 'b' || e.key === 'B') { if (!e.ctrlKey && !e.metaKey) $('btnB').click(); }
-  if (e.key === 'm' || e.key === 'M') stopMix();
+  const t = e.target, tag = t.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); $('btnUndo').click(); return; }
+  if (mod || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space') {
+    if (tag === 'BUTTON' || (tag === 'INPUT' && t.type === 'checkbox')) return;
+    e.preventDefault(); state.playing ? stopMix() : playMix(0);
+  }
+  else if (k === 'r') { if (!$('btnRender').disabled) downloadRender('full'); }
+  else if (k === 'a') $('btnA').click();
+  else if (k === 'b') $('btnB').click();
+  else if (k === 'm') stopMix();
 });
+
+/* Remplissage visuel des sliders */
+const fillRange = r => { const mn = +r.min || 0, mx = +r.max || 100; r.style.setProperty('--p', ((r.value - mn) / (mx - mn) * 100) + '%'); };
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[type=range]')) fillRange(e.target); }, true);
+document.querySelectorAll('input[type=range]').forEach(fillRange);
 
 updateButtons();
 window.addEventListener('load', () => { canvases.forEach(id => fitCanvas($(id))); drawWaveformAll(); });
